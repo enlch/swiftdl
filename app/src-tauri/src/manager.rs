@@ -351,6 +351,22 @@ impl DownloadManager {
         self.changed();
     }
 
+    /// Makes the computer's start-up list match the setting.
+    pub fn apply_autostart(&self) {
+        use tauri_plugin_autostart::ManagerExt;
+        let want = self.settings().run_at_startup;
+        let launcher = self.app.autolaunch();
+        match launcher.is_enabled() {
+            Ok(now) if now != want => {
+                if let Err(e) = if want { launcher.enable() } else { launcher.disable() } {
+                    crate::log::line(&format!("could not change start with the computer: {e}"));
+                }
+            }
+            Ok(_) => {}
+            Err(e) => crate::log::line(&format!("could not read start with the computer: {e}")),
+        }
+    }
+
     pub fn set_settings(self: &Arc<Self>, settings: Settings) {
         crate::media::set_proxy(&settings.proxy);
         crate::media::set_bind(&settings.bind_address);
@@ -361,6 +377,7 @@ impl DownloadManager {
         // Open windows (download windows) follow the theme at once.
         let _ = self.app.emit("settings", &settings);
         self.inner.lock().unwrap().settings = settings;
+        self.apply_autostart();
         self.save();
         self.schedule();
     }
@@ -959,9 +976,58 @@ impl DownloadManager {
             *dirty = false;
             (items.clone(), active)
         };
+        self.taskbar_progress(&snapshot);
         let _ = self.app.emit("downloads", snapshot);
         if active && n % 10 == 0 {
             self.save();
+        }
+    }
+
+    /// Progress on taskbar buttons (#28): the main window shows all running
+    /// downloads together, and each download's own window shows that download,
+    /// so it's there when the main window is closed to the tray. A bar while
+    /// sizes are known, a pulse while they aren't.
+    fn taskbar_progress(&self, items: &[Item]) {
+        use tauri::Manager;
+        use tauri::window::{ProgressBarState, ProgressBarStatus};
+        static LAST: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
+        const NONE: u64 = u64::MAX;
+        const PULSE: u64 = u64::MAX - 1;
+        fn state(running: &[&Item]) -> u64 {
+            let (done, total) = running.iter().filter_map(|i| i.size.filter(|s| *s > 0).map(|s| (i.downloaded.min(s), s))).fold((0u64, 0u64), |a, b| (a.0 + b.0, a.1 + b.1));
+            match (running.is_empty(), total) {
+                (true, _) => NONE,
+                (false, 0) => PULSE,
+                (false, t) => done * 100 / t,
+            }
+        }
+        let running: Vec<&Item> = items.iter().filter(|i| i.status == Status::Downloading).collect();
+        let mut wanted = vec![("main".to_string(), state(&running))];
+        {
+            let g = self.inner.lock().unwrap();
+            for (id, label) in &g.windows {
+                let one: Vec<&Item> = running.iter().copied().filter(|i| i.id == *id).collect();
+                wanted.push((label.clone(), state(&one)));
+            }
+        }
+        let mut last = LAST.lock().unwrap();
+        let last = last.get_or_insert_with(HashMap::new);
+        last.retain(|label, _| wanted.iter().any(|(l, _)| l == label));
+        for (label, s) in wanted {
+            if last.insert(label.clone(), s) == Some(s) {
+                continue;
+            }
+            let Some(w) = self.app.get_webview_window(&label) else {
+                // Not open (yet): try again on the next tick.
+                last.remove(&label);
+                continue;
+            };
+            let bar = match s {
+                NONE => ProgressBarState { status: Some(ProgressBarStatus::None), progress: None },
+                PULSE => ProgressBarState { status: Some(ProgressBarStatus::Indeterminate), progress: None },
+                p => ProgressBarState { status: Some(ProgressBarStatus::Normal), progress: Some(p) },
+            };
+            let _ = w.set_progress_bar(bar);
         }
     }
 

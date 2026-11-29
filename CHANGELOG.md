@@ -6,6 +6,61 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-11-29
+
+### Fixed
+- **The update banner's buttons didn't respond when the download list was
+  empty** (#20). The empty-list message covered them.
+- **Taskbar progress showed only on the main window** (#28). Each download's
+  own window now shows that download's progress on its taskbar button too, so
+  it's there when the main window is closed to the tray.
+
+## [0.5.1] - 2026-11-26
+
+### Added
+- **Download progress on the taskbar button** (#28): a bar for the running
+  downloads, or a pulse while their sizes aren't known yet.
+
+### Fixed
+- **Downloads from the browser didn't arrive when SwiftDL ran as
+  administrator** (#16). With Remote control on, the browser helper now hands
+  downloads over through SwiftDL's port first, and the extension tries a port
+  set in its popup before the helper.
+- **Interface size above 100% cut off the bottom of the window** when it was
+  enlarged or maximized (#29). The whole page is now zoomed by the app.
+
+## [0.5.0] - 2026-11-24
+
+### Added
+- **Start with the computer.** SwiftDL opens quietly in the tray at sign-in, so
+  the browser extension always has an app to hand downloads to. It is on by
+  default; Settings > General > Start with the computer turns it off.
+- **The extension can connect through a port.** Where the browser can't use
+  SwiftDL's helper (a portable copy, for example), switch on Remote control in
+  SwiftDL, then enter its port and secret in the extension's popup (#16).
+
+### Fixed
+- **Linux: the save folder was named `Downloads\Video`** (a backslash) when
+  sorting by file type (#26).
+
+## [0.4.3] - 2026-11-23
+
+### Added
+- **Mirrors field** in the New download window: paste other links to the same
+  file and the parts are shared between all of them (#23).
+
+### Fixed
+- **The browser's own download box showed next to SwiftDL's window.** The
+  extension now drops the browser's download at once; if SwiftDL can't be
+  reached, the browser downloads the file itself.
+- **"8 connections" while the server let only one through.** Connections are
+  counted only while data is arriving, and the New download window says "up
+  to 8".
+- **Linux: the New download window opened behind other windows** (#24). It now
+  stays on top and asks the desktop to point at it.
+- **macOS: "Python.framework is damaged"** (#21). yt-dlp now runs from an
+  unpacked copy whose quarantine mark is cleared. Untested on a Mac.
+
 ## [0.4.2] - 2026-11-18
 
 ### Added
