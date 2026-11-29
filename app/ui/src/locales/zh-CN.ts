@@ -417,6 +417,8 @@ const zhCN = {
   "Mirrors are http(s) links, separated by spaces or commas": "镜像地址需为 http(s) 链接，用空格或逗号分隔",
   "Resumable · up to {n} connections": "支持续传 · 最多 {n} 个连接",
   "Up to {n} connections": "最多 {n} 个连接",
+  "Start with the computer": "开机自动启动",
+  "Open quietly in the tray at sign-in, so the browser extension always has SwiftDL to send downloads to": "登录时在托盘中静默启动，让浏览器扩展始终能找到 SwiftDL 并交付下载",
 } as const;
 
 export default zhCN;
